@@ -89,6 +89,7 @@ audio{max-width:100%}
 .toast{pointer-events:none;position:fixed;right:14px;bottom:14px;z-index:9;display:flex;gap:12px;align-items:center;background:#14213d;color:#fff;border:3px solid #ffc83d;border-radius:16px;padding:10px 18px;animation:rise .4s both}.toast svg{width:60px}
 #cert svg{width:100%;height:auto}
 @media print{@page{size:landscape}.printcert header,.printcert .toast,.printcert main>*:not(#certcard){display:none!important}.printcert #certcard{border:0;padding:0}}
+.rv{list-style:none;padding:0}.rv li{padding:7px 12px;border-radius:8px;margin:5px 0}.rv .good{background:var(--goodbg)}.rv .warn{background:var(--warnbg)}
 </style>
 </head>
 <body>
@@ -148,11 +149,11 @@ const COMP=[
 const LVL={1:'Needs Work',2:'Between 1 and 3',3:'We are considering you',4:'Between 3 and 5',5:'You are hired!'};
 
 /* ---------- state ---------- */
-const fresh=()=>({name:'',job:'',done:{},set:'quick',rec:'none',log:[],self:{},other:{},ev:{},strength:'',goal:'',plan:'',retry:{},retried:false,badge:false,seen:{},earned:{},done1:false});
+const fresh=()=>({name:'',job:'',done:{},set:'quick',mode:'audio',stt:false,log:[],self:{},other:{},ev:{},strength:'',goal:'',plan:'',retry:{},retried:false,badge:false,seen:{},earned:{},done1:false});
 let S=fresh();
 try{Object.assign(S,JSON.parse(localStorage.getItem('ivStudio')||'{}'))}catch(e){}
 const save=()=>{checkBadges();try{localStorage.setItem('ivStudio',JSON.stringify(S))}catch(e){}};
-let clips={}, stream=null, recorder=null, tick=null, muted=false, view='start', player=new Audio();
+let clips={}, stream=null, tick=null, muted=false, view='start', player=new Audio();
 
 /* ---------- audio ---------- */
 function stopAudio(){player.pause();document.querySelectorAll('.talking').forEach(e=>e.classList.remove('talking'))}
@@ -192,6 +193,9 @@ const torso=(p,h=150)=>`<path d="M-58 ${h}L-55 82Q-52 54-22 48L0 56L22 48Q52 54 
 const person=(p,x,y,sc,L,R,o={})=>{const one=(a,f,cls)=>a?`<g ${cls?`class="${cls}"`:''}>${arm(p,a[0],22)}${hand(p,a[1],a[2],a[3],f)}</g>`:'';
  return `<g transform="translate(${x} ${y}) scale(${sc})">${torso(p,o.h)}${face(p)}${one(L,1,o.lc)}${one(R,-1,o.rc)}</g>`};
 const DOWNL=['M-44 70Q-62 98-60 134',-60,134,4], DOWNR=['M44 70Q62 98 60 134',60,134,-4];
+
+/* two clasped hands: fingers of one wrap the other, thumbs cross on top */
+const clasp=(a,b)=>`<path d="M281 244Q296 236 312 245Q322 252 317 262Q304 270 292 265Q280 260 281 244Z" fill="${b.skin}"/><path d="M280 247Q291 240 304 248L318 259Q312 268 302 262L284 262Q276 256 280 247Z" fill="${a.skin}"/>${limb('M298 246Q309 244 316 252',b.skin,7)}${[0,8,16].map(d=>limb(`M${294+d} 262l-4 8`,b.skin,5.5)).join('')}${limb('M293 247Q303 238 310 243',a.skin,6)}${limb('M296 262l-3 7M304 261l-3 7',b.shade,.8)}`;
 
 /* ---------- art ---------- */
 const interviewer=()=>`<div class="stage" id="jordan"><svg viewBox="0 0 600 320" role="img" aria-label="Jordan, a hiring manager, seated at a desk with both hands resting on it, facing you">
@@ -273,11 +277,17 @@ const WALK=['Stand tall as you enter, shoulders back.','Make eye contact and giv
 function stWalk(){
  let i=0;
  const person0=a=>`<g transform="translate(70 48) scale(.5)">${arm(PEOPLE.alex,a[0],22)}${hand(PEOPLE.alex,a[1],a[2],a[3],-1)}</g>`;
- $('#st').innerHTML=`<h3>Walk into the room</h3><div class="stage"><svg viewBox="0 0 600 200" role="img" aria-label="Animation of an applicant walking from the door to a chair at the interviewer's desk"><rect width="600" height="200" fill="#eef1fc"/><rect x="20" y="30" width="80" height="150" fill="#8a5a36"/><circle cx="86" cy="108" r="6" fill="#ffc83d"/><rect y="180" width="600" height="20" fill="#c9cfe0"/>${person(PEOPLE.jordan,535,70,.5,DOWNL,DOWNR,{h:120})}<rect x="450" y="125" width="130" height="14" fill="#6e4528"/><rect x="465" y="139" width="10" height="41" fill="#6e4528"/><rect x="555" y="139" width="10" height="41" fill="#6e4528"/>
- <g class="walker" id="walker">${limb('M58 112L52 174','#14213d',15)}${limb('M82 112L88 174','#14213d',15)}${limb('M52 178h-9M88 178h11','#0b0f1c',10)}
- ${person(PEOPLE.alex,70,48,.5,DOWNL,null,{h:136})}<g id="armDown">${person0(DOWNR)}</g><g id="armOut" style="display:none">${person0(['M44 70Q56 112 100 96',100,96,-90])}</g></g></svg></div>
+ $('#st').innerHTML=`<h3>Walk into the room</h3><div class="stage"><svg viewBox="0 0 600 200" role="img" aria-label="Animation of an applicant walking from the door to a chair at the interviewer's desk"><rect width="600" height="200" fill="#eef1fc"/><rect x="20" y="30" width="80" height="150" fill="#8a5a36"/><circle cx="86" cy="108" r="6" fill="#ffc83d"/><rect y="180" width="600" height="20" fill="#c9cfe0"/><rect x="500" y="62" width="70" height="80" rx="16" fill="#47506b"/>${person(PEOPLE.jordan,535,70,.5,null,null,{h:120})}<rect x="462" y="125" width="122" height="55" fill="#8a5a36"/><rect x="456" y="123" width="134" height="12" rx="3" fill="#6e4528"/>
+ <g transform="translate(535 70) scale(.5)">${arm(PEOPLE.jordan,'M44 70Q70 108 40 108',22)}${hand(PEOPLE.jordan,36,108,92,1)}<g id="jRest">${arm(PEOPLE.jordan,'M-44 70Q-70 108-40 108',22)}${hand(PEOPLE.jordan,-36,108,-92,-1)}</g><g id="jShake" style="display:none">${arm(PEOPLE.jordan,'M-44 70Q-72 112-118 56',22)}</g></g>
+ <path d="M386 92h10v88h-10zM386 138h48v9h-48zM426 147h8v33h-8z" fill="#47506b"/>
+ <g class="walker" id="walker"><g id="standing">${limb('M58 112L52 174','#14213d',15)}${limb('M82 112L88 174','#14213d',15)}${limb('M52 178h-9M88 178h11','#0b0f1c',10)}
+ ${person(PEOPLE.alex,70,48,.5,DOWNL,null,{h:136})}<g id="armDown">${person0(DOWNR)}</g><g id="armOut" style="display:none"><g transform="translate(70 48) scale(.5)">${arm(PEOPLE.alex,'M44 70Q62 116 92 98',22)}</g></g></g></g>
+ <g id="clasp" style="display:none"><g transform="translate(461 96) scale(.62) translate(-298 -255)">${clasp(PEOPLE.alex,PEOPLE.jordan)}</g>
+ <circle cx="270" cy="70" r="62" fill="#fff" stroke="#ffc83d" stroke-width="6"/><g class="shake">${limb('M224 66L246 70',PEOPLE.alex.dark,28)}${limb('M316 66L294 70',PEOPLE.jordan.dark,28)}<g transform="translate(270 70) scale(1.5) translate(-298 -255)">${clasp(PEOPLE.alex,PEOPLE.jordan)}</g></g>
+ <text x="270" y="152" text-anchor="middle" font-size="16" font-weight="800" fill="#14213d">Firm handshake</text></g>
+ <g id="seated" style="display:none">${limb('M405 134L398 148L398 174','#14213d',15)}${limb('M425 134L436 148L436 174','#14213d',15)}${limb('M398 178h-9M436 178h11','#0b0f1c',10)}${person(PEOPLE.alex,415,70,.5,['M-44 70Q-62 104-30 124',-28,126,-60],['M44 70Q62 104 30 124',28,126,60],{h:136})}</g></svg></div>
  <div class="caption" id="wc" aria-live="polite">Press “Next step” to begin.</div><div class="row">${listen('walk','🔊 Hear all five steps')}<button class="primary" id="wn">Next step</button></div><div id="cap"></div>`;
- $('#wn').onclick=()=>{i=i%5+1;const x=[0,0,110,270,310,345][i];$('#walker').style.transform=`translateX(${x}px)`;$('#armOut').style.display=i===3?'':'none';$('#armDown').style.display=i===3?'none':'';$('#wc').innerHTML=`<b>Step ${i} of 5:</b> ${WALK[i-1]}`;$('#wn').textContent=i===5?'Start over':'Next step';if(i===5)done('walk')};
+ $('#wn').onclick=()=>{i=i%5+1;const x=[0,0,110,332,315,345][i];$('#clasp').style.display=i===3?'':'none';$('#standing').style.display=$('#walker').style.display=i===5?'none':'';$('#seated').style.display=i===5?'':'none';$('#jShake').style.display=i===3?'':'none';$('#jRest').style.display=i===3?'none':'';$('#walker').style.transform=`translateX(${x}px)`;$('#armOut').style.display=i===3?'':'none';$('#armDown').style.display=i===3?'none':'';$('#wc').innerHTML=`<b>Step ${i} of 5:</b> ${WALK[i-1]}`;$('#wn').textContent=i===5?'Start over':'Next step';if(i===5)done('walk')};
 }
 
 const DRESS=[['Top',[['Pressed button-down or blouse',2],['Graphic T-shirt',0],['Sparkly club top',0]]],['Bottom',[['Pressed slacks or knee-length skirt',2],['Ripped jeans',0],['Athletic shorts',0]]],['Shoes',[['Clean closed-toe dress shoes',2],['Flip-flops',0],['Sneakers with loose laces',0]]],['Finishing touch',[['Neat hair, simple accessories, no visible piercings',2],['Wrinkled hoodie on top',0],['Tuxedo jacket',1]]]];
@@ -334,6 +344,43 @@ function stBank(){
   $('#bf').innerHTML=`<p><b>What they are really asking:</b> ${q[1]}</p><p><b>Plan:</b> ${q[2]}</p><div class="fb warn"><b>Weak:</b> “${q[3]}”</div><div class="fb good"><b>Strong:</b> “${q[4]}”<br><i>Use your own true story, not this one.</i></div>`;done('bank')};
 }
 
+/* ---------- automatic feedback ---------- */
+const STAR_Q=[0,3,4,6,9,10,11];
+function review(l){
+ const out=[],ok=m=>out.push(['good',m]),fix=m=>out.push(['warn',m]);
+ const text=(l.text||'').trim(), words=text?text.split(/\s+/).length:0, hello=l.qi==null;
+ if(l.sound){const a=l.sound;
+  if(a.voiced<.5)fix('I barely picked up any speech. Check the microphone, move closer and try again.');
+  else{ if(a.level<.025)fix('Your voice may sound quiet. Sit up and speak to the back of the room.'); else if(a.level>.3)fix('Your voice is very loud or close to the microphone.'); else ok('Your volume was easy to hear.');
+   if(a.long>0)fix(`${a.long} long pause${a.long>1?'s':''} (3 seconds or more). A short pause to think is fine; plan your first sentence so you can keep going.`); else ok('You kept going without long gaps.');}}
+ if(!hello&&l.spoke){if(l.secs<20)fix('Short answer. Add one specific example.'); else if(l.secs>120)fix('Long answer. Trim to your best example.'); else ok(`Good length (${l.secs} seconds).`)}
+ if(text){
+  if(hello){/\b(hi|hello|good (morning|afternoon)|nice|thank)/i.test(text)?ok('You greeted the interviewer.'):fix('Open with a greeting.');/\b(i am|i'm|my name)/i.test(text)?ok('You introduced yourself.'):fix('Say your name.');/thank/i.test(text)?ok('You thanked the interviewer.'):fix('Thank them for their time.')}
+  else if(l.qi===13){const asked=/\?|\b(what|how|who|when|would|could|is there|are there|do you|can you)\b/i.test(text);asked?ok('You asked a question. That shows interest.'):fix('Ask at least one question.');if(/\b(pay|paid|money|salary|vacation|weekends? off|time off)\b/i.test(text))fix('Save pay and time off for after a job offer.')}
+  else{
+   if(words<15)fix(`Only ${words} word${words===1?'':'s'}. Build it out with a reason and an example.`);
+   if(/^(yes|no|yeah|yep|nope|maybe)\b/i.test(text)&&words<15)fix('A “yes” or “no” alone does not help an employer decide.');
+   const vague=[...new Set((text.match(/\b(stuff|things|whatever|kinda|sorta|i guess|i don'?t know|idk)\b/gi)||[]).map(x=>x.toLowerCase()))];
+   vague.length?fix(`Vague wording: “${vague.join('”, “')}”. Name the skill or task instead.`):ok('No vague filler phrases like “stuff” or “things”.');
+   const ex=/\b(for example|for instance|one time|when i|when we|last (year|summer|semester|week|month|fall|spring)|at (my|our)|during|in my|on my)\b/i.test(text);
+   if(l.qi!==12&&l.qi!==7)ex?ok('You pointed to a real example.'):fix('No example found. Try “For example, when I…”.');
+   if(STAR_Q.includes(l.qi)){/\bi (\w+ed|led|made|ran|set|built|got|took|kept|taught|did|began|wrote)\b/i.test(text)?ok('You said what you did.'):fix('Say what you did, using “I” and an action word.');
+    /\b(result|so that|in the end|finally|learned|improved|raised|increased|percent|finished|passed|won|beat|on time)\b|\d/i.test(text)?ok('You included a result.'):fix('Finish with the result: what changed, or what you learned.')}
+   if(l.qi===1)/\b(here|your|this (job|role|position|team|store|company|business))\b/i.test(text)?ok('You connected to this employer.'):fix('Say why this employer in particular.');
+   if(l.qi===8)/\b(working on|now i|started|improv|practic|learning to|so i)\b/i.test(text)?ok('You showed how you are improving.'):fix('Add the step you are taking to improve.');
+   if(l.qi===12&&!/\b(two weeks|2 weeks|notice|right away|immediately|currently)\b/i.test(text))fix('Say how much notice you will give, or when you can start.');
+   if(/\b(hate|hated|worst|terrible|stupid|awful)\b/i.test(text))fix('Negative wording. Stay positive about people and past jobs.');
+  }
+  const um=(text.match(/\b(um+|uh+|erm|you know)\b|, like,/gi)||[]).length;
+  if(um>2)fix(`${um} filler words in the text. Try a silent pause.`);
+ }
+ return out;
+}
+function reviewHTML(l){
+ const f=review(l); if(!f.length)return '<p>Add the words of your answer below to get feedback on them.</p>';
+ return `<ul class="rv">${f.map(([k,m])=>`<li class="${k}">${k==='good'?'✅':'🔧'} ${m}</li>`).join('')}</ul>${l.text?'':'<p>Word feedback needs the text of your answer. Type it below, or turn on speech-to-text when you set up.</p>'}<p><small>These are automatic checks for clues in sound and words. They can miss things, so you make the final rating.</small></p>`;
+}
+
 /* ---------- PRACTICE ---------- */
 let run=null;
 function makeSet(kind){
@@ -341,48 +388,102 @@ function makeSet(kind){
  const mid=[1,2,3,4,5,6,7,8,9,10,11,12].sort(()=>Math.random()-.5).slice(0,3).sort((a,b)=>a-b);
  return [0,...mid,13];
 }
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function room(){
  if(run&&run.round===1){return resume()}
  main.innerHTML=`<section class="card"><h2>Set up your practice interview</h2>
  <fieldset><legend><b>Length</b></legend><div class="row"><button data-set="quick" aria-pressed="${S.set==='quick'}">Quick: 5 questions</button><button data-set="full" aria-pressed="${S.set==='full'}">Full: all 14 questions</button></div></fieldset>
- <fieldset><legend><b>Record yourself (optional)</b></legend><div class="row"><button data-rec="none" aria-pressed="${S.rec==='none'}">No recording</button><button data-rec="audio" aria-pressed="${S.rec==='audio'}">🎙️ Audio</button><button data-rec="video" aria-pressed="${S.rec==='video'}">🎥 Video</button></div><p>Recordings stay in this browser tab only. Nothing is uploaded, and they disappear when you close or reload the page.</p></fieldset>
- <p><b>With a partner?</b> Your partner watches and uses the tally buttons while you answer.</p>
- <p>Sit up, have your resume nearby, and answer <b>out loud</b>.</p>${S.log.length?'<div class="fb warn">Starting a new interview replaces your earlier answers and ratings.</div>':''}
+ <fieldset><legend><b>How will you answer?</b></legend><div class="row"><button data-mode="audio" aria-pressed="${S.mode==='audio'}">🎙️ Record my voice</button><button data-mode="video" aria-pressed="${S.mode==='video'}">🎥 Record video</button><button data-mode="type" aria-pressed="${S.mode==='type'}">⌨️ Type my answers</button></div>
+ <p><button id="mt">🎚️ Test my microphone</button></p><div id="mr" aria-live="polite"></div>
+ ${SR?`<label class="check"><input type="checkbox" id="stt" ${S.stt?'checked':''}><span>Turn my speech into text, for feedback on my words. Your browser does this and may send the audio to its speech service online. Check with your teacher first.</span></label>`:'<p>This browser cannot turn speech into text. You can type what you said after each answer to get word feedback.</p>'}
+ <p>Recordings stay in this browser tab. They disappear when you close or reload the page, so download any you need.</p></fieldset>
+ <p><b>With a partner?</b> Your partner watches and uses the tally buttons while you answer.</p>${S.log.length?'<div class="fb warn">Starting a new interview replaces your earlier answers and ratings.</div>':''}
  <div class="row"><button class="primary" id="enter">Enter the interview room 🚪</button>${soundBtn()}</div></section>`;
- $('#enter').onclick=async()=>{await initStream();clips={};S.log=[];S.self={};S.other={};S.ev={};S.retry={};S.retried=false;S.badge=false;save();run={round:1,ids:makeSet(S.set),i:-1,note:stream||S.rec==='none'?'':'Recording is not available here, so continue without it. Opening the downloaded file directly in your browser may allow it.'};ask()};
+ if($('#stt'))$('#stt').onchange=e=>{S.stt=e.target.checked;save()};
+ $('#mt').onclick=micTest;
+ $('#enter').onclick=async()=>{$('#enter').disabled=true;await initStream();clips={};S.log=[];S.self={};S.other={};S.ev={};S.retry={};S.retried=false;S.badge=false;save();run={round:1,ids:makeSet(S.set),i:-1,note:stream||S.mode==='type'?'':NOMIC};ask()};
+}
+const NOMIC='The microphone is not available here, so type your answers instead. Opening the downloaded file directly in your browser, and choosing “Allow”, may turn it on.';
+async function micTest(){
+ const out=$('#mr'),btn=$('#mt');btn.disabled=true;out.innerHTML='<div class="fb warn">Say “Testing, one, two, three” now…</div><div class="bar" aria-hidden="true"><i id="lv"></i></div>';
+ let st,ctx;
+ try{st=await navigator.mediaDevices.getUserMedia({audio:true});const m=meter(st,v=>{const b=$('#lv');if(b){b.style.transition='none';b.style.width=Math.min(100,v*600)+'%'}});await new Promise(res=>setTimeout(res,4000));const a=m.stop();
+  out.innerHTML=a.voiced>.3?'<div class="fb good">✅ Your microphone is working.</div>':'<div class="fb warn">I could not hear you. Check that the right microphone is selected and not muted, then test again. You can also type your answers.</div>'}
+ catch(e){out.innerHTML=`<div class="fb warn">${NOMIC}</div>`}
+ if(st)st.getTracks().forEach(t=>t.stop());btn.disabled=false;
+}
+/* measures volume and pauses while recording */
+function meter(st,onLevel){
+ let ctx,id,voiced=0,sum=0,loud=0,quiet=0,long=0,started=false;
+ try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();const an=ctx.createAnalyser();an.fftSize=2048;ctx.createMediaStreamSource(st).connect(an);const buf=new Float32Array(an.fftSize);
+  id=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const v=Math.sqrt(q/buf.length);onLevel&&onLevel(v);
+   if(v>.012){if(started&&quiet>=30)long++;quiet=0;started=true;sum+=v;loud++;voiced+=.1}else quiet++},100)}catch(e){return{stop:()=>null}}
+ return{stop(){clearInterval(id);ctx.close();return{voiced:Math.round(voiced*10)/10,level:loud?sum/loud:0,long}}};
 }
 async function initStream(){
- stopStream(); if(S.rec==='none')return;
- try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:S.rec==='video'})}catch(e){stream=null}
+ stopStream(); if(S.mode==='type')return;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:S.mode==='video'})}catch(e){stream=null;if(S.mode==='video'){try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(x){}}}
 }
 function stopStream(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+let live=null;
+function startCapture(id,video){
+ const cap={heard:'',err:''};
+ try{const chunks=[];const rec=new MediaRecorder(stream);rec.ondataavailable=e=>chunks.push(e.data);
+  cap.done=new Promise(res=>rec.onstop=()=>{if(chunks.length)clips[id]={url:URL.createObjectURL(new Blob(chunks,{type:chunks[0].type})),type:video?'video':'audio',ext:/mp4/.test(chunks[0].type)?(video?'mp4':'m4a'):'webm'};res()});
+  delete clips[id];rec.start();cap.rec=rec}catch(e){return null}
+ cap.meter=meter(stream);
+ if(SR&&S.stt){try{const sr=new SR();sr.lang='en-US';sr.continuous=true;sr.interimResults=true;let kept='';cap.on=true;
+   sr.onresult=e=>{let now='';for(let k=0;k<e.results.length;k++)now+=e.results[k][0].transcript+' ';cap.heard=(kept+now).replace(/\s+/g,' ').trim();const b=$('#ans');if(b)b.value=cap.heard};
+   sr.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){cap.err=e.error;cap.on=false}};
+   sr.onend=()=>{kept=cap.heard?cap.heard+' ':'';if(cap.on)try{sr.start()}catch(e){}};
+   cap.ended=()=>new Promise(res=>{cap.on=false;const t=setTimeout(res,1500),old=sr.onend;sr.onend=()=>{old();clearTimeout(t);res()};try{sr.stop()}catch(e){res()}});sr.start()}catch(e){cap.err='unavailable'}}
+ return cap;
+}
+async function stopCapture(cap){
+ if(!cap)return null;
+ if(cap.rec.state!=='inactive')cap.rec.stop();
+ const sound=cap.meter.stop();await Promise.all([cap.done,cap.ended?cap.ended():null]);return sound;
+}
 function ask(bridge){
- clearInterval(tick);
+ clearInterval(tick);endRec();
  const i=run.i, hello=i<0, qi=hello?null:run.ids[i], key=hello?'hello':'q'+(qi+1);
- const video=stream&&stream.getVideoTracks().length;
+ const mic=!!stream&&!!window.MediaRecorder, video=mic&&stream.getVideoTracks().length;
  main.innerHTML=`<section class="card"><div class="dots" role="img" aria-label="${hello?'Greeting':'Question '+(i+1)+' of '+run.ids.length}">${run.ids.map((_,n)=>`<span class="dot ${n<=i?'on':''}"></span>`).join('')}</div>
  <h2>${run.round===2?'Second try: ':''}${hello?'Your entrance':'Question '+(i+1)+' of '+run.ids.length}</h2>
  ${run.note?`<div class="fb warn">${run.note}</div>`:''}${run.round===2&&S.goal?`<div class="fb good">🎯 Your goal: ${esc(S.goal)}</div>`:''}
  ${interviewer()}<div class="caption" id="cap" aria-live="polite"></div>
  <div class="row">${listen(key,'🔁 Ask again')}${soundBtn()}<button id="over">↩ Start over</button></div></section>
- <section class="card"><div class="row"><button class="primary" id="go">${hello?'▶ Start my greeting':'▶ Start my answer'}</button><button class="primary" id="stop" disabled>⏹ I am finished</button><span class="timer" id="tm">0:00</span><span id="ri"></span></div>
+ <section class="card">${mic?`<div class="row"><button class="primary" id="go">🎙️ Start recording</button><button class="primary" id="stop" disabled>⏹ Stop recording</button><span class="timer" id="tm">0:00</span><span id="ri" role="status"></span></div>`:'<p><b>Type your answer</b> the way you would say it out loud.</p>'}
  ${video?'<p><video class="mirror" id="me" muted autoplay playsinline aria-label="Your camera preview"></video></p>':''}
- <h3>Partner tally (optional)</h3><div class="row"><button data-tally="um">“Um” or “like”: <b>0</b></button><button data-tally="fid">Fidget: <b>0</b></button><button data-tally="eye">Looked away: <b>0</b></button></div>
- <p id="hint">A strong answer often runs 30 to 90 seconds. There is no time limit.</p></section>`;
+ <div id="after" aria-live="polite"></div>
+ <p><label for="ans">${mic?(S.stt?'What you said (fix any mistakes)':'Type what you said (optional, for word feedback)'):'Your answer'}</label><textarea id="ans" rows="4"></textarea></p>
+ <div class="row">${mic?'':'<button class="primary" id="check">Get feedback</button>'}<button class="primary" id="next" ${mic?'disabled':''}>${i>=run.ids.length-1?'Finish interview':'Next question →'}</button></div>
+ <h3>Partner tally (optional)</h3><div class="row"><button data-tally="um">“Um” or “like”: <b>0</b></button><button data-tally="fid">Fidget: <b>0</b></button><button data-tally="eye">Looked away: <b>0</b></button></div></section>`;
  if(video)$('#me').srcObject=stream;
  $('#over').onclick=e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='Select again to start over';return}const r=run.round;stopAudio();endRec();run=null;if(r===2){S.log=stats(1);save()}go(r===1?'room':'retry')};
  const t={um:0,fid:0,eye:0};main.querySelectorAll('[data-tally]').forEach(b=>b.onclick=()=>{b.querySelector('b').textContent=++t[b.dataset.tally]});
- let secs=0;
- $('#go').onclick=()=>{stopAudio();$('#cap').innerHTML='<b>Jordan:</b> '+esc(A[key].text);$('#go').disabled=true;$('#stop').disabled=false;$('#stop').focus();
-  tick=setInterval(()=>{secs++;$('#tm').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')},1000);
-  if(stream&&window.MediaRecorder){try{const chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>chunks.push(e.data);const id=run.round+'-'+i,type=video?'video':'audio';recorder.onstop=()=>{if(chunks.length)clips[id]={url:URL.createObjectURL(new Blob(chunks,{type:chunks[0].type})),type}};recorder.start();$('#ri').innerHTML='<span class="rec" aria-hidden="true"></span> Recording'}catch(e){recorder=null}}
-  say('Answer started')};
- $('#stop').onclick=()=>{clearInterval(tick);endRec();S.log.push({r:run.round,i,q:hello?'Greeting':Q[qi][0],qi,secs,...t});save();
-  run.i++; if(run.i<run.ids.length)ask(hello?null:['t1','t2','t3'][i%3]); else finish()};
- if(bridge&&!muted){speak(bridge);player.onended=()=>{$('#jordan')?.classList.remove('talking');if($('#go')&&!$('#go').disabled&&run&&run.i===i)speak(key)}}else speak(key);
+ let secs=0,sound=null,spoke=false;const id=run.round+'-'+i;
+ const entry=()=>({r:run.round,i,q:hello?'Greeting':Q[qi][0],qi,secs,spoke,sound,text:$('#ans').value.trim(),...t});
+ const show=()=>{const l=entry(),c=clips[id];$('#after').innerHTML=`<h3>Feedback on this answer</h3>${c?`<p><${c.type} controls src="${c.url}" aria-label="Your recorded answer"></${c.type}></p><p><a href="${c.url}" download="Interview answer ${i+2}.${c.ext}">Download this recording</a></p>`:''}<div id="fbk">${reviewHTML(l)}</div>`};
+ if(mic){
+  $('#go').onclick=()=>{stopAudio();$('#cap').innerHTML='<b>Jordan:</b> '+esc(A[key].text);
+   live=startCapture(id,video);if(!live){run.note='This browser cannot record, so type your answers.';stopStream();ask();return}
+   $('#go').disabled=true;$('#stop').disabled=false;$('#next').disabled=true;$('#after').innerHTML='';$('#ans').value='';$('#stop').focus();secs=0;$('#tm').textContent='0:00';
+   $('#ri').innerHTML='<span class="rec" aria-hidden="true"></span> Recording';
+   tick=setInterval(()=>{secs++;$('#tm').textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')},1000)};
+  $('#stop').onclick=async()=>{clearInterval(tick);$('#stop').disabled=true;$('#ri').textContent='Saving…';const cap=live;live=null;const a=await stopCapture(cap);
+   if(!$('#after')||run===null||run.i!==i)return;sound=a;spoke=true;$('#ri').textContent='Saved';
+   if(cap&&cap.err)$('#ri').textContent='Saved. Speech-to-text did not work here, so type what you said.';
+   $('#go').disabled=false;$('#go').textContent='🔁 Record again';$('#next').disabled=false;show();$('#next').focus()};
+  $('#ans').onchange=()=>{if(spoke)$('#fbk').innerHTML=reviewHTML(entry())};
+  $('#ans').disabled=false;
+ }else $('#check').onclick=()=>{if($('#ans').value.trim())show();else $('#after').innerHTML='<div class="fb warn">Type your answer first.</div>'};
+ $('#next').onclick=()=>{if(!mic&&!$('#ans').value.trim()){$('#after').innerHTML='<div class="fb warn">Type your answer first.</div>';return}
+  S.log.push(entry());save();stopAudio();run.i++; if(run.i<run.ids.length)ask(hello?null:['t1','t2','t3'][i%3]); else finish()};
+ if(bridge&&!muted){speak(bridge);player.onended=()=>{$('#jordan')?.classList.remove('talking');if(run&&run.i===i&&!live&&!spoke)speak(key)}}else speak(key);
 }
 async function resume(){if(!stream){main.innerHTML='<section class="card"><p>Returning to your interview…</p></section>';await initStream()}ask()}
-function endRec(){clearInterval(tick);if(recorder&&recorder.state!=='inactive')recorder.stop();recorder=null}
+function endRec(){clearInterval(tick);if(live){const c=live;live=null;stopCapture(c)}}
 function finish(){
  const r=run.round;run=null;if(r===1){S.done1=true;save()}
  main.innerHTML=`<section class="card"><h2>Interview complete 👏</h2>${interviewer()}<div class="caption" id="cap"></div><div class="row">${listen('bye','🔁 Hear the closing')}<button class="primary" data-go="${r===1?'debrief':'retry'}">${r===1?'Go to my debrief →':'Rate my second try →'}</button></div></section>`;
@@ -395,7 +496,7 @@ let rater='self';
 const stats=r=>S.log.filter(l=>l.r===r);
 function playback(r){
  const L=stats(r); if(!L.length)return '<p>No answers yet.</p>';
- return L.map(l=>{const c=clips[r+'-'+l.i];return `<details><summary><b>${esc(l.q)}</b> (${l.secs} sec)</summary>${c?`<${c.type} controls src="${c.url}"></${c.type}>`:'<p>No recording. Replay it in your memory.</p>'}<p>Tally: ${l.um} fillers, ${l.fid} fidgets, ${l.eye} look-aways.${l.qi!=null?(l.secs<20?' This answer was short. Add an example.':l.secs>120?' This answer ran long. Trim to your best example.':''):''}</p>${l.qi!=null?`<p><b>Coach tip:</b> ${Q[l.qi][2]}</p>`:''}</details>`}).join('');
+ return L.map(l=>{const c=clips[r+'-'+l.i];return `<details><summary><b>${esc(l.q)}</b>${l.spoke?` (${l.secs} sec)`:''}</summary>${c?`<p><${c.type} controls src="${c.url}" aria-label="Recording: ${esc(l.q)}"></${c.type}></p><p><a href="${c.url}" download="Interview answer ${l.i+2}.${c.ext}">Download this recording</a></p>`:l.spoke?'<p>The recording is gone because the page was reloaded.</p>':''}${l.text?`<p><b>Your words:</b> ${esc(l.text)}</p>`:''}${reviewHTML(l).replace(' below','')}<p>Partner tally: ${l.um} fillers, ${l.fid} fidgets, ${l.eye} look-aways.</p>${l.qi!=null?`<p><b>Coach tip:</b> ${Q[l.qi][2]}</p>`:''}</details>`}).join('');
 }
 function rateCard(c,store,key){
  const v=store[c.k];
@@ -533,7 +634,7 @@ function reportText(){
  COMP.forEach(c=>L.push(`${c.n}: ${S.self[c.k]||'-'}/5`+(S.other[c.k]?`, partner/teacher ${S.other[c.k]}/5`:'')+(S.retry[c.k]?`, second try ${S.retry[c.k]}/5`:'')));
  L.push('Badges: '+BADGES.filter(b=>S.earned[b[0]]).map(b=>b[2]).join(', '));
  L.push('','Strength: '+S.strength,'Goal: '+S.goal,'My change: '+S.plan,'','Questions practiced:');
- S.log.forEach(l=>L.push(`- Round ${l.r}: ${l.q} (${l.secs} sec, ${l.um} fillers)`));
+ S.log.forEach(l=>{L.push(`- Round ${l.r}: ${l.q}`+(l.spoke?` (${l.secs} sec)`:''));if(l.text)L.push('  Answer: '+l.text);review(l).filter(f=>f[0]==='warn').forEach(f=>L.push('  To improve: '+f[1]))});
  return L.join('\n');
 }
 function report(){
@@ -559,7 +660,7 @@ document.addEventListener('click',e=>{
  else if(d.act==='mute'){muted=!muted;if(muted){stopAudio();if(view==='samples'){stopSample();const p=$('#pl2');if(p)p.textContent='▶ Play'}}document.querySelectorAll('[data-act=mute]').forEach(x=>x.setAttribute('aria-pressed',muted))}
  else if(d.act==='reset'){if(b.dataset.sure){S=fresh();clips={};run=null;save();go('start')}else{b.dataset.sure=1;b.textContent='Select again to erase everything'}}
  else if(d.station){station=d.station;stopAudio();prep();$(`[data-station="${station}"]`).focus({preventScroll:true});$('#st').scrollIntoView({block:'nearest'})}
- else if(d.set||d.rec){S[d.set?'set':'rec']=d.set||d.rec;save();b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
+ else if(d.set||d.mode){S[d.set?'set':'mode']=d.set||d.mode;save();b.parentElement.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
  else if(d.rater){rater=d.rater;debrief();$(`[data-rater=${rater}]`).focus()}
  else if(d.score){const[k,c,n]=d.score.split(':');const store={self:S.self,other:S.other,retry:S.retry}[k];store[c]=+n;save();
   const card=b.closest('.card'),comp=COMP.find(x=>x.k===c),tmp=document.createElement('div');tmp.innerHTML=rateCard(comp,store,k);const nw=tmp.firstChild;nw.style.animation='none';card.replaceWith(nw);nw.querySelector(`[data-score="${d.score}"]`).focus();results()}
